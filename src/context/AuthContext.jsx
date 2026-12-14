@@ -1,7 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
+import api from '../lib/api';
 
 const AuthContext = createContext(null);
+
+const getRequestError = (error, fallback) => {
+  if (!axios.isAxiosError(error)) return fallback;
+  if (!error.response) return 'Unable to reach the server. Make sure the backend is running.';
+  return error.response.data?.error || fallback;
+};
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
@@ -16,72 +23,83 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check if token exists
     const token = localStorage.getItem('token');
-    if (token) {
-      // Set axios default header
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      // Fetch user data
-      fetchUser();
-    } else {
+    if (!token) {
       setLoading(false);
+      return;
     }
+
+    api.defaults.headers.common.Authorization = `Bearer ${token}`;
+    api.get('/api/auth/me')
+      .then((response) => setUser(response.data))
+      .catch((error) => {
+        console.error('Failed to fetch user:', error);
+        if (error.response && [401, 403].includes(error.response.status)) {
+          localStorage.removeItem('token');
+          delete api.defaults.headers.common.Authorization;
+        }
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const fetchUser = async () => {
-    try {
-      const response = await axios.get(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/auth/me`);
-      setUser(response.data);
-    } catch (error) {
-      console.error('Failed to fetch user:', error);
-      localStorage.removeItem('token');
-      axios.defaults.headers.common['Authorization'] = '';
-    } finally {
-      setLoading(false);
-    }
+    const response = await api.get('/api/auth/me');
+    setUser(response.data);
+    return response.data;
   };
 
   const login = async (email, password) => {
     try {
-      const response = await axios.post(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/auth/login`, { email, password });
+      const response = await api.post('/api/auth/login', {
+        email: email.trim().toLowerCase(),
+        password,
+      });
       const { token } = response.data;
       localStorage.setItem('token', token);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      await fetchUser();
+      api.defaults.headers.common.Authorization = `Bearer ${token}`;
+
+      try {
+        await fetchUser();
+      } catch (error) {
+        localStorage.removeItem('token');
+        delete api.defaults.headers.common.Authorization;
+        setUser(null);
+        throw error;
+      }
+
       return { success: true };
     } catch (error) {
-      throw error.response?.data?.error || 'Login failed';
+      throw getRequestError(error, 'Login failed');
     }
   };
 
   const signup = async (userData) => {
     try {
-      await axios.post(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/auth/register`, {
-        username: userData.name,
-        email: userData.email,
+      await api.post('/api/auth/register', {
+        username: userData.name.trim(),
+        email: userData.email.trim().toLowerCase(),
         password: userData.password
       });
-      // After signup, login automatically
-      return await login(userData.email, userData.password);
+      return await login(userData.email.trim(), userData.password);
     } catch (error) {
-      throw error.response?.data?.error || 'Signup failed';
+      throw getRequestError(error, 'Signup failed');
     }
   };
 
   const updateProfile = async (profileData) => {
     try {
-      const response = await axios.put(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/auth/me`, profileData);
+      const response = await api.put('/api/auth/me', profileData);
       setUser(response.data);
       return { success: true };
     } catch (error) {
-      throw error.response?.data?.error || 'Update failed';
+      throw getRequestError(error, 'Update failed');
     }
   };
 
   const logout = () => {
     setUser(null);
     localStorage.removeItem('token');
-    delete axios.defaults.headers.common['Authorization'];
+    delete api.defaults.headers.common.Authorization;
   };
 
   const value = {

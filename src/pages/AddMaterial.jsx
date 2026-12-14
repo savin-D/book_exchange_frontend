@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Upload, CheckCircle, ArrowLeft } from 'lucide-react';
+import { BookOpen, ArrowLeft } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -10,11 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { toast } from '../hooks/use-toast';
 import { streams, semesters, conditions } from '../data/mock';
-import axios from 'axios';
+import api from '../lib/api';
 
 const AddMaterial = () => {
   const navigate = useNavigate();
-  const [showSuccess, setShowSuccess] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     stream: '',
@@ -36,77 +35,72 @@ const AddMaterial = () => {
   };
 
   const handleFileChange = (e) => {
-    setFormData(prev => ({ ...prev, image: e.target.files[0] }));
+    const image = e.target.files[0];
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+    if (image && (!allowedTypes.includes(image.type) || image.size > 5 * 1024 * 1024)) {
+      setFormData(prev => ({ ...prev, image: null }));
+      toast({
+        title: 'Invalid image',
+        description: 'Choose a JPG, PNG, WebP, or GIF image under 5 MB.',
+        variant: 'destructive',
+      });
+      e.target.value = '';
+      return;
+    }
+
+    setFormData(prev => ({ ...prev, image }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    // Basic validation
-    if (!formData.title || !formData.stream || !formData.semester || !formData.condition || (formData.type === 'sell' && !formData.price)) {
-      alert('Please fill all required fields');
+    const price = Number(formData.price);
+    if (!formData.title.trim() || !formData.stream || !formData.semester || !formData.condition) {
+      toast({
+        title: 'Missing details',
+        description: 'Please complete all required fields.',
+        variant: 'destructive',
+      });
       return;
     }
+    if (formData.type === 'sell' && (
+      !formData.price.trim()
+      || !Number.isFinite(price)
+      || price < 0
+    )) {
+      toast({
+        title: 'Invalid price',
+        description: 'Enter a valid non-negative price.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
     try {
       const formDataToSend = new FormData();
-      formDataToSend.append('name', formData.title);
+      formDataToSend.append('name', formData.title.trim());
       formDataToSend.append('description', formData.description);
-      if (formData.type === 'sell') formDataToSend.append('price', parseFloat(formData.price));
+      if (formData.type === 'sell') formDataToSend.append('price', String(price));
       formDataToSend.append('stream', formData.stream);
-      formDataToSend.append('semester', parseInt(formData.semester));
+      formDataToSend.append('semester', formData.semester);
       formDataToSend.append('condition', formData.condition);
       formDataToSend.append('type', formData.type);
       if (formData.image) formDataToSend.append('image', formData.image);
 
-      console.log('Sending material data');
-      const response = await axios.post('http://localhost:5000/api/materials', formDataToSend);
-      console.log('Material added:', response.data);
-      setShowSuccess(true);
-      setTimeout(() => {
-        alert('Material Added Successfully');
-        navigate('/dashboard');
-      }, 2000);
+      await api.post('/api/materials', formDataToSend);
+      toast({
+        title: 'Material added',
+        description: 'Your listing is now available.',
+      });
+      navigate('/dashboard');
     } catch (error) {
-      console.error('Add material error:', error);
-      alert('Failed to add material: ' + (error.response?.data?.error || error.message));
+      toast({
+        title: 'Could not add material',
+        description: error.response?.data?.error || error.message || 'Please try again.',
+        variant: 'destructive',
+      });
     }
   };
-
-  if (showSuccess) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-teal-50 via-blue-50 to-emerald-50 flex items-center justify-center">
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ type: 'spring', duration: 0.6 }}
-          className="text-center"
-        >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2, type: 'spring' }}
-          >
-            <CheckCircle className="w-24 h-24 text-teal-600 mx-auto mb-4" />
-          </motion.div>
-          <motion.h2
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="text-3xl font-bold text-gray-900 mb-2"
-          >
-            Material Added Successfully!
-          </motion.h2>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6 }}
-            className="text-gray-600"
-          >
-            Redirecting to dashboard...
-          </motion.p>
-        </motion.div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-teal-50 via-blue-50 to-emerald-50">
@@ -143,6 +137,7 @@ const AddMaterial = () => {
                 placeholder="e.g., Data Structures and Algorithms"
                 value={formData.title}
                 onChange={handleChange}
+                required
                 className="h-11"
               />
             </div>
@@ -216,6 +211,8 @@ const AddMaterial = () => {
                   id="price"
                   name="price"
                   type="number"
+                  min="0"
+                  step="0.01"
                   placeholder="Enter price"
                   value={formData.price}
                   onChange={handleChange}
@@ -244,7 +241,7 @@ const AddMaterial = () => {
                 id="image"
                 name="image"
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 onChange={handleFileChange}
                 className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               />

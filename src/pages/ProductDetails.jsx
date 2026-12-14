@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, ArrowLeft, User, Calendar, ShoppingBag, RefreshCw, BadgeCheck } from 'lucide-react';
+import { BookOpen, ArrowLeft, Calendar, ShoppingBag, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Avatar, AvatarFallback } from '../components/ui/avatar';
 import { toast } from '../hooks/use-toast';
 import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
+import { getMaterialImageUrl } from '../lib/materials';
+import api from '../lib/api';
 
 const ProductDetails = () => {
   const navigate = useNavigate();
@@ -15,11 +16,13 @@ const ProductDetails = () => {
   const { user } = useAuth();
   const [material, setMaterial] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
     const fetchMaterial = async () => {
       try {
-        const response = await axios.get(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/materials/${id}`);
+        setImageFailed(false);
+        const response = await api.get(`/api/materials/${id}`);
         setMaterial(response.data);
       } catch (error) {
         console.error('Failed to fetch material:', error);
@@ -53,6 +56,8 @@ const ProductDetails = () => {
     );
   }
 
+  const imageUrl = getMaterialImageUrl(material.image);
+
   const handleContact = async () => {
     if (!user) {
       toast({
@@ -73,7 +78,7 @@ const ProductDetails = () => {
     }
 
     try {
-      const response = await axios.get(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/contact/${id}/gmail-url`, {
+      const response = await api.get(`/api/contact/${id}/gmail-url`, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem('token')}`,
         },
@@ -125,12 +130,28 @@ const ProductDetails = () => {
             animate={{ opacity: 1, x: 0 }}
             className="bg-white rounded-3xl shadow-xl p-8"
           >
-            <div
-              className="w-full h-96 rounded-2xl flex items-center justify-center bg-gray-100"
-              style={{ backgroundImage: material.image ? `url(${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}${material.image})` : 'none', backgroundSize: 'cover', backgroundPosition: 'center' }}
-            >
-              <BookOpen className="w-32 h-32 text-white/50" />
+            <div className="w-full h-96 rounded-2xl flex items-center justify-center bg-gray-100 overflow-hidden">
+              {imageUrl && !imageFailed ? (
+                <img
+                  src={imageUrl}
+                  alt={`${material.name} book cover`}
+                  onError={() => setImageFailed(true)}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <BookOpen className="w-32 h-32 text-gray-400" />
+              )}
             </div>
+            {material.isDemo && (
+              <a
+                href={`https://openlibrary.org/search?q=${encodeURIComponent(material.name)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 block text-sm text-teal-700 hover:underline"
+              >
+                Cover image via Open Library
+              </a>
+            )}
           </motion.div>
 
           {/* Details Section */}
@@ -140,8 +161,14 @@ const ProductDetails = () => {
             className="space-y-6"
           >
             <div>
-              <h1 className="text-4xl font-bold text-gray-900 mb-4">{material.title}</h1>
+              <h1 className="text-4xl font-bold text-gray-900 mb-4">{material.name}</h1>
+              {material.author && <p className="text-lg text-gray-600 mb-4">{material.author}</p>}
               <div className="flex flex-wrap gap-2 mb-4">
+                {material.category && (
+                  <Badge className="bg-gradient-to-r from-teal-500 to-blue-500 text-white px-3 py-1">
+                    {material.category}
+                  </Badge>
+                )}
                 <Badge className="bg-gradient-to-r from-teal-500 to-blue-500 text-white px-3 py-1">
                   {material.stream}
                 </Badge>
@@ -180,13 +207,17 @@ const ProductDetails = () => {
                   </AvatarFallback>
                 </Avatar>
                 <div>
-                  <p className="font-semibold text-gray-900">{material.user && material.user.username && typeof material.user.username === 'string' ? material.user.username : 'Seller'}</p>
-                  <p className="text-sm text-gray-600">{material.user && material.user.email && typeof material.user.email === 'string' ? material.user.email : 'unknown@example.com'}</p>
+                  <p className="font-semibold text-gray-900">{material.user?.username || material.demoSellerName || (material.isDemo ? 'Sample listing' : 'Seller')}</p>
+                  <p className="text-sm text-gray-600">
+                    {material.isDemo
+                      ? material.demoSellerEmail || 'Demo data'
+                      : 'Use Contact Seller to get in touch'}
+                  </p>
                 </div>
               </div>
               <div className="mt-4 flex items-center gap-2 text-sm text-gray-600">
                 <Calendar className="w-4 h-4" />
-                <span>Posted on {new Date(material.uploadedAt).toLocaleDateString()}</span>
+                <span>Posted on {new Date(material.createdAt || material.uploadedAt).toLocaleDateString()}</span>
               </div>
             </div>
 
@@ -194,9 +225,10 @@ const ProductDetails = () => {
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="flex-1">
                 <Button
                   onClick={handleContact}
+                  disabled={material.isDemo}
                   className="w-full h-12 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-medium text-lg"
                 >
-                  Contact Seller
+                  {material.isDemo ? 'Sample listing' : 'Contact Seller'}
                 </Button>
               </motion.div>
             </div>

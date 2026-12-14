@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, ShoppingBag, RefreshCw } from 'lucide-react';
 import { Badge } from './ui/badge';
+import { getMaterialImageUrl } from '../lib/materials';
 
 const MaterialCard = ({ material, index }) => {
   const navigate = useNavigate();
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = getMaterialImageUrl(material.image);
 
   return (
     <motion.div
@@ -18,8 +21,13 @@ const MaterialCard = ({ material, index }) => {
     >
       {/* Image */}
       <div className="h-48 flex items-center justify-center relative overflow-hidden bg-gray-100">
-        {material.image ? (
-          <img src={`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}${material.image}`} alt={material.name} className="w-full h-full object-cover" />
+        {imageUrl && !imageFailed ? (
+          <img
+            src={imageUrl}
+            alt={`${material.name} book cover`}
+            onError={() => setImageFailed(true)}
+            className="w-full h-full object-cover"
+          />
         ) : (
           <BookOpen className="w-16 h-16 text-gray-400 group-hover:scale-110 transition-transform" />
         )}
@@ -36,6 +44,11 @@ const MaterialCard = ({ material, index }) => {
             </Badge>
           )}
         </div>
+        {material.isDemo && (
+          <div className="absolute top-3 left-3">
+            <Badge className="bg-amber-100 text-amber-800 shadow-md">Sample</Badge>
+          </div>
+        )}
       </div>
 
       {/* Content */}
@@ -43,7 +56,13 @@ const MaterialCard = ({ material, index }) => {
         <h3 className="font-bold text-gray-900 mb-2 line-clamp-2 group-hover:text-teal-600 transition-colors">
           {material.name}
         </h3>
+        {material.author && <p className="text-sm text-gray-600 mb-3">{material.author}</p>}
         <div className="flex items-center gap-2 mb-3">
+          {material.category && (
+            <Badge variant="outline" className="text-xs">
+              {material.category}
+            </Badge>
+          )}
           <Badge variant="outline" className="text-xs">
             {material.stream}
           </Badge>

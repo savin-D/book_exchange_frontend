@@ -7,6 +7,9 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../hooks/use-toast';
+import { isValidEmail } from '../lib/validation';
+
+const duplicateEmailEmojis = ['📚', '✨', '👋', '😊', '🔐'];
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -42,20 +45,13 @@ const Signup = () => {
     }
   };
 
-  const handleSelectChange = (name, value) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }));
-    }
-  };
-
   const validate = () => {
     const newErrors = {};
     if (!formData.name) newErrors.name = 'Name is required';
     if (!formData.email) {
       newErrors.email = 'Email is required';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Invalid email format';
+    } else if (!isValidEmail(formData.email)) {
+      newErrors.email = 'Please enter a valid email address';
     }
     if (!formData.password) {
       newErrors.password = 'Password is required';
@@ -85,9 +81,15 @@ const Signup = () => {
       });
       navigate('/onboarding');
     } catch (error) {
+      const message = typeof error === 'string' ? error : error.message || 'Signup failed. Please try again.';
+      const isDuplicateEmail = message.includes('An account with this email already exists.');
+      const description = isDuplicateEmail
+        ? `${message} ${duplicateEmailEmojis[Math.floor(Math.random() * duplicateEmailEmojis.length)]}`
+        : message;
+
       toast({
         title: 'Signup Failed',
-        description: 'Something went wrong. Please try again.',
+        description,
         variant: 'destructive',
       });
     } finally {

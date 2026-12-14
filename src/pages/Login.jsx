@@ -7,6 +7,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../hooks/use-toast';
+import { isValidEmail } from '../lib/validation';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -30,8 +31,8 @@ const Login = () => {
     const newErrors = {};
     if (!formData.email) {
       newErrors.email = 'Email is required';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Invalid email format';
+    } else if (!isValidEmail(formData.email)) {
+      newErrors.email = 'Please enter a valid email address';
     }
     if (!formData.password) {
       newErrors.password = 'Password is required';
@@ -58,7 +59,7 @@ const Login = () => {
     } catch (error) {
       toast({
         title: 'Login Failed',
-        description: 'Invalid credentials. Please try again.',
+        description: typeof error === 'string' ? error : error.message || 'Login failed. Please try again.',
         variant: 'destructive',
       });
     } finally {

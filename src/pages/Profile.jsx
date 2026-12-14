@@ -1,27 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, ArrowLeft, Mail, GraduationCap, Edit, LogOut } from 'lucide-react';
+import { BookOpen, ArrowLeft, Mail, LogOut } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Avatar, AvatarFallback } from '../components/ui/avatar';
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
+import { getMaterialImageUrl } from '../lib/materials';
+import api from '../lib/api';
 
 const Profile = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [isEditing, setIsEditing] = useState(false);
   const [userMaterials, setUserMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     const fetchUserMaterials = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/materials');
+        const response = await api.get('/api/materials/mine');
         setUserMaterials(response.data);
       } catch (error) {
         console.error('Failed to fetch user materials:', error);
+        setLoadError(error.response?.data?.error || 'Could not load your listings.');
       } finally {
         setLoading(false);
       }
@@ -65,7 +67,7 @@ const Profile = () => {
                 </AvatarFallback>
               </Avatar>
               <div>
-                <h1 className="text-3xl font-bold text-gray-900 mb-2">{user?.name}</h1>
+                <h1 className="text-3xl font-bold text-gray-900 mb-2">{user?.username}</h1>
                 <div className="flex items-center gap-2 text-gray-600 mb-2">
                   <Mail className="w-4 h-4" />
                   <span>{user?.email}</span>
@@ -78,28 +80,12 @@ const Profile = () => {
                 </div>
               </div>
             </div>
-            <Button
-              onClick={() => setIsEditing(!isEditing)}
-              variant="outline"
-              className="border-teal-600 text-teal-600"
-            >
-              <Edit className="w-4 h-4 mr-2" />
-              Edit Profile
-            </Button>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 pt-6 border-t border-gray-200">
+          <div className="grid grid-cols-1 gap-4 pt-6 border-t border-gray-200">
             <div className="text-center">
               <p className="text-3xl font-bold text-teal-600">{userMaterials.length}</p>
               <p className="text-gray-600 mt-1">Materials Uploaded</p>
-            </div>
-            <div className="text-center">
-              <p className="text-3xl font-bold text-blue-600">12</p>
-              <p className="text-gray-600 mt-1">Exchanges</p>
-            </div>
-            <div className="text-center">
-              <p className="text-3xl font-bold text-emerald-600">8</p>
-              <p className="text-gray-600 mt-1">Reviews</p>
             </div>
           </div>
         </motion.div>
@@ -111,23 +97,32 @@ const Profile = () => {
           className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl p-8 border border-white"
         >
           <h2 className="text-2xl font-bold text-gray-900 mb-6">Your Uploaded Materials</h2>
-          {userMaterials.length > 0 ? (
+          {loading ? (
+            <p className="text-center py-8 text-gray-500">Loading your listings...</p>
+          ) : loadError ? (
+            <p role="alert" className="text-center py-8 text-red-600">{loadError}</p>
+          ) : userMaterials.length > 0 ? (
             <div className="space-y-4">
               {userMaterials.map((material) => (
                 <motion.div
-                  key={material.id}
+                  key={material._id}
                   whileHover={{ scale: 1.02 }}
                   className="flex items-center gap-4 p-4 bg-gray-50 rounded-xl border border-gray-100 hover:shadow-md transition-all cursor-pointer"
-                  onClick={() => navigate(`/material/${material.id}`)}
+                  onClick={() => navigate(`/material/${material._id}`)}
                 >
-                  <div
-                    className="w-20 h-24 rounded-lg flex items-center justify-center"
-                    style={{ background: material.image }}
-                  >
-                    <BookOpen className="w-8 h-8 text-white/70" />
+                  <div className="w-20 h-24 rounded-lg flex items-center justify-center bg-gray-200 overflow-hidden">
+                    {material.image ? (
+                      <img
+                        src={getMaterialImageUrl(material.image)}
+                        alt={`${material.name} book cover`}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <BookOpen className="w-8 h-8 text-gray-500" />
+                    )}
                   </div>
                   <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900 mb-1">{material.title}</h3>
+                    <h3 className="font-semibold text-gray-900 mb-1">{material.name}</h3>
                     <div className="flex gap-2">
                       <Badge variant="outline" className="text-xs">
                         {material.stream}

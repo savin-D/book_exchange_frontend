@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Search, Filter, ShoppingBag, RefreshCw, BookOpen, LogOut, User } from 'lucide-react';
+import { Search, BookOpen, LogOut, User } from 'lucide-react';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -9,7 +9,8 @@ import { Avatar, AvatarFallback } from '../components/ui/avatar';
 import { useAuth } from '../context/AuthContext';
 import { streams } from '../data/mock';
 import MaterialCard from '../components/MaterialCard';
-import axios from 'axios';
+import { toast } from '../hooks/use-toast';
+import api from '../lib/api';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -18,16 +19,21 @@ const Dashboard = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     const fetchMaterials = async () => {
       try {
-        const response = await axios.get(`${process.env.REACT_APP_BACKEND_URL || 'http://localhost:5000'}/api/materials`);
+        const response = await api.get('/api/materials');
         setMaterials(response.data);
-        console.log('Fetched materials:', response.data);
       } catch (error) {
         console.error('Failed to fetch materials:', error);
-        alert('Failed to fetch materials: ' + (error.response?.data?.error || error.message));
+        setLoadError(error.response?.data?.error || 'Could not load listings. Please try again later.');
+        toast({
+          title: 'Could not load listings',
+          description: error.response?.data?.error || 'Please try again later.',
+          variant: 'destructive',
+        });
       } finally {
         setLoading(false);
       }
@@ -37,7 +43,10 @@ const Dashboard = () => {
 
   const filteredMaterials = materials.filter((material) => {
     const matchesStream = selectedStream === 'All' || material.stream === selectedStream;
-    const matchesSearch = material.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const query = searchQuery.toLowerCase();
+    const matchesSearch = [material.name, material.author, material.category]
+      .filter(Boolean)
+      .some((value) => value.toLowerCase().includes(query));
     return matchesStream && matchesSearch;
   });
 
@@ -154,12 +163,16 @@ const Dashboard = () => {
           transition={{ delay: 0.2 }}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
         >
-          {filteredMaterials.map((material, index) => (
+          {!loading && !loadError && filteredMaterials.map((material, index) => (
             <MaterialCard key={material._id || index} material={material} index={index} />
           ))}
         </motion.div>
 
-        {filteredMaterials.length === 0 && (
+        {loading && <p className="text-center py-12 text-gray-500">Loading listings...</p>}
+        {!loading && loadError && (
+          <p role="alert" className="text-center py-12 text-red-600">{loadError}</p>
+        )}
+        {!loading && !loadError && filteredMaterials.length === 0 && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
