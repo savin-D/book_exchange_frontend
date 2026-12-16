@@ -144,7 +144,7 @@ const Signup = () => {
                   <Input
                     id="name"
                     name="name"
-                    placeholder="John Doe"
+                    placeholder="your name"
                     value={formData.name}
                     onChange={handleChange}
                     className={`pl-10 h-11 ${errors.name ? 'border-red-500' : ''}`}
