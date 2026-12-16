@@ -72,10 +72,11 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/t
 ## Deployment
 
 For Vercel, set the project root directory to `frontend`, use `npm run build`,
-and publish the `build` directory. Set `REACT_APP_BACKEND_URL` to the backend
-base URL without a trailing slash, then redeploy; Create React App embeds this
-value at build time. The included `vercel.json` supports direct navigation to
-React Router pages.
+and publish the `build` directory. The frontend defaults to the deployed Render
+backend at `https://bookexchange-backend-1-l37o.onrender.com`. You can override
+it with `REACT_APP_BACKEND_URL` (without a trailing slash); Create React App
+embeds that value at build time. The included `vercel.json` supports direct
+navigation to React Router pages.
 
 Copy `.env.example` to `.env` for local development. Do not commit environment
 files or database credentials.
